@@ -44,3 +44,14 @@ FlexiSpot 家具线最具代表性的产品——**S5 电动可调床架**（Que
 | `posters/` | 成品海报 3 张（竖版 ×2 + 横版 ×1，含中文文案） |
 
 **运行方式**：`blender -b -P build_flexispot_s5.py`（需 Blender 5.x）；海报合成 `python compose_posters.py`（需 Pillow）。
+
+---
+
+## 房间空间建模（`room-space-models/`）
+
+按手绘草图 1:1 还原的空间体块建模，全部墙体垂直，纯留白不放家具。Three.js（CDN 加载），浏览器直接打开，左键旋转 / 右键平移 / 滚轮缩放。
+
+| 文件 | 说明 |
+|---|---|
+| `room-space-models/room-corner-model.html` | 墙角空间建模：左墙凹龛 A（1.0×1.8×0.4m）、后墙凹龛 B、角部落地空间 C（1.0×2.2×0.5m），带字母标签与尺寸参数 |
+| `room-space-models/room-plan-model.html` | 房间整体建模：按平面图草图 1px=1cm 提取轮廓（约 8.5m 宽 × 5.3m 深，层高 2.8m），ShapeGeometry 剖分地板 + 逐边立墙，含角点标记与尺寸标注 |
