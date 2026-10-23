@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>房间建模 · 平面图还原</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1a1a1e;font-family:"Microsoft YaHei",sans-serif}
+  #app{width:100%;height:100%}
+  .hud{position:fixed;left:16px;top:16px;color:#e8e4dc;background:rgba(30,30,34,.72);
+       padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.7;pointer-events:none;
+       border:1px solid rgba(255,255,255,.08)}
+  .hud b{color:#f6f3ee}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="hud">
+  <b>房间建模</b>（按平面图草图 1:100 还原）<br>
+  约 8.5m 宽 × 5.3m 深，层高 2.8m，全部墙体垂直<br>
+  底边平直 · 左右墙垂直 · 内侧为多折边轮廓<br>
+  左键旋转 · 右键平移 · 滚轮缩放
+</div>
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a1e);
+scene.fog = new THREE.Fog(0x1a1a1e, 18, 45);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, .1, 100);
+camera.position.set(4.2, 9.5, 10.5);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(4.2, 1.0, 2.6);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.55;
+
+// ---------- lights ----------
+scene.add(new THREE.AmbientLight(0xfff4e6, .55));
+const sun = new THREE.DirectionalLight(0xfff1dd, 1.6);
+sun.position.set(6, 12, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -8; sun.shadow.camera.right = 12;
+sun.shadow.camera.top = 12;  sun.shadow.camera.bottom = -8;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xcfd8e8, .45);
+fill.position.set(-6, 5, -4);
+scene.add(fill);
+
+// ---------- 材质 ----------
+const M = {
+  floor: new THREE.MeshStandardMaterial({color:0xd8cfc2, roughness:.9}),
+  wall:  new THREE.MeshStandardMaterial({color:0xf2ede3, roughness:.95}),
+  edge:  new THREE.MeshStandardMaterial({color:0xc9bfae, roughness:.85})
+};
+
+// ---------- 平面轮廓（从草图按 1px=1cm 提取，单位：米）----------
+// x 向右，z 向观察者（草图向下）。逆时针？此处为顺时针（俯视，z 朝下屏幕）
+const PTS = [
+  [0.00, 5.27],  // 左下角
+  [8.45, 5.32],  // 右下角
+  [8.50, 2.47],  // 右墙顶（斜边起点）
+  [6.45, 0.12],  // 右尖角峰
+  [5.80, 1.22],  // 右凹口
+  [5.30, 0.02],  // 平边右端
+  [3.15, 0.00],  // 平边左端
+  [2.60, 1.37],  // 左凹口
+  [1.58, 0.27],  // 左尖角峰
+  [0.00, 2.17]   // 左墙顶（回到左墙，垂直到底）
+];
+const H = 2.8;      // 层高
+const T = 0.15;     // 墙厚
+
+// ---------- 地板：用轮廓生成 Shape 三角剖分 ----------
+const shape = new THREE.Shape();
+PTS.forEach(([x,z],i)=> i===0 ? shape.moveTo(x,-z) : shape.lineTo(x,-z));
+const floorGeo = new THREE.ShapeGeometry(shape);
+const floor = new THREE.Mesh(floorGeo, M.floor);
+floor.rotation.x = Math.PI/2;   // shape 的 -z 已处理朝向
+floor.position.y = 0;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// ---------- 墙体：沿每条轮廓边立一段垂直的薄墙 ----------
+function wallSegment(x1,z1,x2,z2){
+  const dx = x2-x1, dz = z2-z1;
+  const len = Math.hypot(dx,dz);
+  if (len < .05) return;
+  const cx = (x1+x2)/2, cz = (z1+z2)/2;
+  const ang = Math.atan2(dx, dz);       // 绕 y 轴
+  // 薄墙：厚度 T，长度 len，高 H
+  const m = new THREE.Mesh(new THREE.BoxGeometry(T, H, len + T), M.wall);
+  m.position.set(cx, H/2, cz);
+  m.rotation.y = ang;
+  m.castShadow = m.receiveShadow = true;
+  scene.add(m);
+}
+for (let i=0;i<PTS.length;i++){
+  const [x1,z1] = PTS[i], [x2,z2] = PTS[(i+1)%PTS.length];
+  wallSegment(x1,z1,x2,z2);
+}
+
+// ---------- 墙顶描边（帮助看清轮廓）----------
+const lineMat = new THREE.LineBasicMaterial({color:0xbfae94});
+const topPts = PTS.map(([x,z])=> new THREE.Vector3(x, H+.02, z));
+topPts.push(topPts[0].clone());
+scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(topPts), lineMat));
+
+// ---------- 角点小球标记 ----------
+const dotGeo = new THREE.SphereGeometry(.06, 12, 12);
+const dotMat = new THREE.MeshBasicMaterial({color:0xe8a87c});
+PTS.forEach(([x,z])=>{
+  const d = new THREE.Mesh(dotGeo, dotMat);
+  d.position.set(x, H+.02, z);
+  scene.add(d);
+});
+
+// ---------- 尺寸标注 ----------
+function label(text, pos){
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  ctx.font = 'bold 64px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#f6f3ee';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 64);
+  const tex = new THREE.CanvasTexture(cv);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
+  sp.scale.set(2.2,.55,1);
+  sp.position.copy(pos);
+  scene.add(sp);
+}
+label('≈ 8.5 m', new THREE.Vector3(4.2, .05, 5.9));
+label('≈ 5.3 m', new THREE.Vector3(-.7, .05, 2.7));
+label('H = 2.8 m', new THREE.Vector3(9.6, 1.5, 4.0));
+
+// 地面参考网格（呼应草图的方格纸，1 格 = 0.5m）
+const grid = new THREE.GridHelper(20, 40, 0x3a3a42, 0x2a2a30);
+grid.position.set(4.2, .001, 2.6);
+scene.add(grid);
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+(function animate(){
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+})();
+</script>
+</body>
+</html>
