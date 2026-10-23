@@ -55,3 +55,17 @@ FlexiSpot 家具线最具代表性的产品——**S5 电动可调床架**（Que
 |---|---|
 | `room-space-models/room-corner-model.html` | 墙角空间建模：左墙凹龛 A（1.0×1.8×0.4m）、后墙凹龛 B、角部落地空间 C（1.0×2.2×0.5m），带字母标签与尺寸参数 |
 | `room-space-models/room-plan-model.html` | 房间整体建模：按平面图草图 1px=1cm 提取轮廓（约 8.5m 宽 × 5.3m 深，层高 2.8m），ShapeGeometry 剖分地板 + 逐边立墙，含角点标记与尺寸标注 |
+
+---
+
+## 商赛场地版 · 四区展厅（`flexispot-venue-3d/`）
+
+完整商赛场地展厅：按自绘场地模型等比 ×2（≈17.0 × 10.6 m），正面全开 + 背面折线墙（截断至 2.8 m），未建模背景渲染纯白。家具紧凑收进四个展区：**卧室**（EB011 + S6 双智能床，一床演示 28° 升起、一床零重力姿态）/ **客厅**（沙发面向挂墙电视）/ **健身**（走步机 ×2 + 垫 + 振动板 + 健身椅）/ **工作区**（5 桌 5 椅）。长绒毛地毯、微水泥墙面、黄昏金布光，宣传主视角一镜全收三展区。
+
+| 文件 | 说明 |
+|---|---|
+| `build_flexispot_venue.py` | 全参数化建模脚本（Blender 5.2，材质/灯光/相机/合成一体） |
+| `flexispot_venue.blend` | 最新模型源文件 |
+| `preview_venue_{hero,angle,top}.png` | 宣传主视角 / 3/4 视角 / 顶视布局图 |
+
+**运行方式**：`blender -b -P build_flexispot_venue.py`（全量重建约 3 分钟）；`blender -b -P patch_top.py`（只补渲俯视图）。
