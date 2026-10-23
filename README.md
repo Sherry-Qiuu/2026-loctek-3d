@@ -23,3 +23,24 @@
 | `flexispot-popup/preview.png` | AI 生成模型预览图 |
 
 > 交互模型基于 Three.js（CDN 加载），纯浏览器运行；`.glb/.obj` 为早期 AI 生成参考，精确方案以交互式模型为准。
+
+---
+
+## FlexiSpot S5 电动可调床 · 参数化建模（`flexispot-s5-bed/`）
+
+FlexiSpot 家具线最具代表性的产品——**S5 电动可调床架**（Queen 尺码 2032 × 1524mm）的单品精细建模，作为闪店休息室床品的升级方案。Blender 5.2 参数化建模 + Cycles 渲染。
+
+**还原要点**：头段 0–60° / 腿段 0–45° 双电机调节、零重力预设（头 15° + 腿 35°）、六腿钢架、床下 LED 氛围灯、床尾 FlexiSpot 丝印；床垫为整体网格程序化弯折（沿真实铰点弧长积分变形，弯折处连续无缝），可调任意姿态出图。
+
+| 文件 / 目录 | 说明 |
+|---|---|
+| `build_flexispot_s5.py` | 参数化建模脚本（顶部 `PARAMS` 可换 Twin XL / Full / King 尺码与腿高；`QUICK=1` 草稿模式） |
+| `flexispot_s5_base.blend` | 基础模型源文件（52 对象 / 1.3 万面，四集合组织） |
+| `bedding_poster.py` | 温馨卧室副本场景：程序化床品 + 黄金时刻布光 + 微水泥墙/木地板/织物织纹 |
+| `flexispot_s5_cozy.blend` | 温馨卧室场景源文件 |
+| `compose_posters.py` | Pillow 海报排版脚本（改文案可重新出图） |
+| `renders/` | 基础建模 7 图：平躺主视 + 正/侧/俯三视图 + 零重力 + 头段 45° |
+| `renders_cozy/` | 温馨卧室场景 4 图（暖光 + 景深虚化） |
+| `posters/` | 成品海报 3 张（竖版 ×2 + 横版 ×1，含中文文案） |
+
+**运行方式**：`blender -b -P build_flexispot_s5.py`（需 Blender 5.x）；海报合成 `python compose_posters.py`（需 Pillow）。
