@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>墙角空间建模 · A / B / C</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1a1a1e;font-family:"Microsoft YaHei",sans-serif}
+  #app{width:100%;height:100%}
+  .hud{position:fixed;left:16px;top:16px;color:#e8e4dc;background:rgba(30,30,34,.72);
+       padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.7;pointer-events:none;
+       border:1px solid rgba(255,255,255,.08)}
+  .hud b{color:#f6f3ee}
+  .tag{display:inline-block;width:18px;text-align:center;font-weight:bold}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="hud">
+  <b>墙角空间建模</b>（按草图还原）<br>
+  <span class="tag" style="color:#e8a87c">A</span> 左墙凹入空间 &nbsp;
+  <span class="tag" style="color:#9ec1e8">B</span> 右墙凹入空间 &nbsp;
+  <span class="tag" style="color:#b5d1a0">C</span> 角部落地空间<br>
+  鼠标左键旋转 · 右键平移 · 滚轮缩放
+</div>
+<script type="importmap">
+{"imports":{
+  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a1e);
+scene.fog = new THREE.Fog(0x1a1a1e, 14, 34);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, .1, 100);
+camera.position.set(3.6, 2.8, 4.6);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('app').appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(-1.4, 1.2, -1.4);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.55;
+
+// ---------- lights ----------
+scene.add(new THREE.AmbientLight(0xfff4e6, .55));
+const sun = new THREE.DirectionalLight(0xfff1dd, 1.7);
+sun.position.set(2, 7, 2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -7; sun.shadow.camera.right = 7;
+sun.shadow.camera.top = 7;  sun.shadow.camera.bottom = -7;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xcfd8e8, .45);
+fill.position.set(-4, 3, -5);
+scene.add(fill);
+
+// ---------- materials ----------
+const M = {
+  floor: new THREE.MeshStandardMaterial({color:0xd8cfc2, roughness:.9}),
+  wall:  new THREE.MeshStandardMaterial({color:0xf2ede3, roughness:.95}),
+  niche: new THREE.MeshStandardMaterial({color:0xe0d8c9, roughness:.95})
+};
+
+// ---------- 坐标系 ----------
+// 墙角竖棱在 (-W, 0, -D)；房间向 +X、+Z 展开
+// 左墙：x = -W 平面，法线朝 +X；后墙：z = -D 平面，法线朝 +Z
+const W = 3.2, H = 2.8, D = 3.2;
+const X0 = -W, Z0 = -D;
+
+const box = (w,h,d,mat,x,y,z)=>{
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  m.position.set(x,y,z); m.castShadow = m.receiveShadow = true;
+  scene.add(m); return m;
+};
+
+// ---------- 地台 ----------
+box(W + .8, .12, D + .8, M.floor, X0 + (W+.8)/2 - .4, -.06, Z0 + (D+.8)/2 - .4);
+
+// ---------- 空间尺寸（米）----------
+// A：左墙（侧墙）凹龛，悬空
+const A = {w:1.0, h:1.8, d:.4, c:Z0 + 1.5, cy:1.6};   // c = 沿 z 的中心
+// B：后墙凹龛，悬空
+const B = {w:1.0, h:1.8, d:.4, c:X0 + 2.6, cy:1.6};   // c = 沿 x 的中心
+// C：后墙角部落地空间（到顶留梁）
+const C = {w:1.0, h:2.2, d:.5, c:X0 + .9};
+
+// ---------- 后墙（z = Z0，沿 x 从 X0 到 0）----------
+// 开口：C x∈[c-.5, c+.5] = [X0+0.4, X0+1.4]；B x∈[X0+2.1, X0+3.1]
+const segs = [
+  [X0, C.c - C.w/2],          // 墙角到 C 左边
+  [C.c + C.w/2, B.c - B.w/2], // C 与 B 之间
+  [B.c + B.w/2, 0]            // B 到墙末端
+];
+segs.forEach(([a,b])=>{
+  if (b - a > .01) box(b - a, H, .15, M.wall, (a+b)/2, H/2, Z0);
+});
+// C、B 开口上方墙体
+[C,B].forEach(k=>{
+  const top = k.cy ? k.cy + k.h/2 : k.h;
+  if (H - top > .01) box(k.w, H - top, .15, M.wall, k.c, (top + H)/2, Z0);
+});
+// B 悬空开口下方墙体
+const bBot = B.cy - B.h/2;
+if (bBot > .01) box(B.w, bBot, .15, M.wall, B.c, bBot/2, Z0);
+
+// ---------- 左墙（x = X0，沿 z 从 Z0 到 0）----------
+// 开口：A z∈[c-.5, c+.5]
+const ssegs = [
+  [Z0, A.c - A.w/2],
+  [A.c + A.w/2, 0]
+];
+ssegs.forEach(([a,b])=>{
+  if (b - a > .01) box(.15, H, b - a, M.wall, X0, H/2, (a+b)/2);
+});
+const aTop = A.cy + A.h/2;
+if (H - aTop > .01) box(.15, H - aTop, A.w, M.wall, X0, (aTop + H)/2, A.c);
+const aBot = A.cy - A.h/2;
+if (aBot > .01) box(.15, aBot, A.w, M.wall, X0, aBot/2, A.c);
+
+// ---------- 凹入空间内部 ----------
+// A：在左墙内向 +X 凹（组内用局部坐标，中心朝向 +X）
+function nicheSide(k){
+  const g = new THREE.Group();
+  const mk = (w,h,d,x,y,z)=>{
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), M.niche);
+    m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; g.add(m);
+  };
+  mk(.06, k.h, k.w,        X0 + k.d,        k.cy,      k.c);        // 背板
+  mk(k.d, k.h, .06,        X0 + k.d/2,      k.cy,      k.c - k.w/2);// 侧板
+  mk(k.d, k.h, .06,        X0 + k.d/2,      k.cy,      k.c + k.w/2);
+  mk(k.d, .06, k.w,        X0 + k.d/2,      k.cy + k.h/2, k.c);     // 顶
+  mk(k.d, .06, k.w,        X0 + k.d/2,      k.cy - k.h/2, k.c);     // 底
+  scene.add(g);
+}
+function nicheFront(k, floor){
+  const g = new THREE.Group();
+  const mk = (w,h,d,x,y,z)=>{
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), M.niche);
+    m.position.set(x,y,z); m.castShadow = m.receiveShadow = true; g.add(m);
+  };
+  const yBot = floor ? 0 : (k.cy - k.h/2);
+  const hgt = floor ? k.h : k.h;
+  mk(k.w, hgt, .06,  k.c,          yBot + hgt/2, Z0 - k.d);        // 背板
+  mk(.06, hgt, k.d,  k.c - k.w/2,  yBot + hgt/2, Z0 - k.d/2);      // 侧板
+  mk(.06, hgt, k.d,  k.c + k.w/2,  yBot + hgt/2, Z0 - k.d/2);
+  mk(k.w, .06, k.d,  k.c,          yBot + hgt,   Z0 - k.d/2);      // 顶
+  if (!floor) mk(k.w, .06, k.d, k.c, yBot, Z0 - k.d/2);            // 底（落地空间不铺）
+  scene.add(g);
+}
+nicheSide(A);
+nicheFront(B, false);
+nicheFront(C, true);
+
+// ---------- 标签 ----------
+function label(text, color, pos){
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = color;
+  ctx.font = 'bold 170px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 140);
+  const tex = new THREE.CanvasTexture(cv);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
+  sp.scale.set(.45,.45,1);
+  sp.position.copy(pos);
+  scene.add(sp);
+}
+label('A', '#e8a87c', new THREE.Vector3(X0 + A.d + .3, A.cy + .3, A.c));
+label('B', '#9ec1e8', new THREE.Vector3(B.c, B.cy + .3, Z0 + .3));
+label('C', '#b5d1a0', new THREE.Vector3(C.c, C.h - .4, Z0 + .35));
+
+// 地面参考网格（呼应草图的方格纸）
+const grid = new THREE.GridHelper(14, 28, 0x3a3a42, 0x2a2a30);
+grid.position.set(X0 + W/2, .001, Z0 + D/2);
+scene.add(grid);
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+(function animate(){
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+})();
+</script>
+</body>
+</html>
