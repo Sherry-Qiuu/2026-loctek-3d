@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlexiSpot 轻快闪店 · 3D 建模（休息室 40㎡）</title>
+<style>
+  :root { --accent:#e8590c; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; font-family:"Segoe UI","Microsoft YaHei",sans-serif; background:#ffffff; }
+  #app { width:100%; height:100%; }
+  .panel {
+    position:absolute; top:16px; left:16px; z-index:10;
+    background:rgba(255,255,255,.92); backdrop-filter:blur(8px);
+    border:1px solid rgba(0,0,0,.08); border-radius:14px;
+    padding:16px 18px; color:#222; max-width:270px;
+    box-shadow:0 2px 12px rgba(0,0,0,.06);
+  }
+  .panel h1 { font-size:16px; font-weight:700; letter-spacing:.5px; margin-bottom:2px; }
+  .panel h1 em { font-style:normal; color:var(--accent); }
+  .panel .sub { font-size:11px; color:#777; margin-bottom:10px; }
+  .panel ul { list-style:none; font-size:12px; line-height:1.9; color:#444; }
+  .panel ul b { color:#000; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:7px; vertical-align:0; }
+  .controls {
+    position:absolute; bottom:16px; left:50%; transform:translateX(-50%);
+    display:flex; gap:8px; z-index:10;
+  }
+  .controls button {
+    background:rgba(255,255,255,.92); color:#333; border:1px solid rgba(0,0,0,.12);
+    border-radius:20px; padding:8px 16px; font-size:12px; cursor:pointer;
+    backdrop-filter:blur(8px); transition:.2s;
+  }
+  .controls button:hover { border-color:var(--accent); color:#fff; }
+  .controls button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .hint {
+    position:absolute; bottom:18px; right:18px; z-index:10;
+    font-size:11px; color:rgba(0,0,0,.35);
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div class="panel">
+  <h1>FlexiSpot <em>轻快闪店</em></h1>
+  <div class="sub">休息室 · 8m × 5m = 40㎡ · 四壁玻璃 · 无天花板</div>
+  <ul>
+    <li><span class="dot" style="background:#f1f3f5"></span>单人床 × 2（2.0m × 1.0m）</li>
+    <li><span class="dot" style="background:#d9a066"></span>按摩椅 × 2（米色布艺）</li>
+    <li><span class="dot" style="background:#8d5a2b"></span>咖啡吧台（2.4m 台面）</li>
+    <li><span class="dot" style="background:#7fc8f8"></span>玻璃幕墙（四壁，3m 高）</li>
+    <li><span class="dot" style="background:#74c476"></span>绿植点缀 · 开放式顶部</li>
+  </ul>
+</div>
+
+<div class="controls">
+  <button id="btn-orbit" class="active">环绕视角</button>
+  <button id="btn-top">俯视平面</button>
+  <button id="btn-walk">入店视角</button>
+  <button id="btn-anim">暂停旋转</button>
+  <button id="btn-png">导出透明PNG</button>
+</div>
+<div class="hint">拖拽旋转 · 滚轮缩放 · 右键平移</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ---------- 基础参数（单位：米） ---------- */
+const W = 8, D = 5, H = 3;           // 店面 8 x 5 = 40㎡，玻璃高 3m，无天花板
+const FRAME = 0.06;                  // 玻璃框厚度
+const GLASS = { color: 0xbfe3f2, opacity: 0.18 };
+
+const app = document.getElementById('app');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffffff);
+scene.fog = new THREE.Fog(0xffffff, 30, 70);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 200);
+camera.position.set(13, 9, 14);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI/2 - 0.02;
+controls.target.set(0, 1, 0);
+
+/* ---------- 灯光 ---------- */
+scene.add(new THREE.AmbientLight(0xfff4e6, 0.55));
+const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x3a2f25, 0.5);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dd, 1.5);
+sun.position.set(10, 14, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -12; sun.shadow.camera.right = 12;
+sun.shadow.camera.top = 12;  sun.shadow.camera.bottom = -12;
+scene.add(sun);
+const warm = new THREE.PointLight(0xffd9a0, 0.9, 12);
+warm.position.set(-2, 2.4, 0);
+scene.add(warm);
+
+/* ---------- 地面基底 + 店内地板（浅木色） ---------- */
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(26, 48),
+  new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 1 })
+);
+ground.rotation.x = -Math.PI/2; ground.position.y = -0.02;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function woodMaterial(base = 0xc9a877) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#' + base.toString(16).padStart(6,'0'); g.fillRect(0,0,256,256);
+  for (let i = 0; i < 60; i++) {
+    g.strokeStyle = `rgba(90,60,30,${0.04 + Math.random()*0.05})`;
+    g.lineWidth = 1 + Math.random()*2;
+    g.beginPath(); const y = Math.random()*256;
+    g.moveTo(0,y); g.bezierCurveTo(80,y+6,170,y-6,256,y); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+const floorTex = woodMaterial(0xd7b98a);
+floorTex.repeat.set(5, 3);
+const floor = new THREE.Mesh(
+  new THREE.BoxGeometry(W, 0.12, D),
+  new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.7 })
+);
+floor.position.y = 0.06;
+floor.receiveShadow = true; floor.castShadow = true;
+scene.add(floor);
+
+/* ---------- 四壁玻璃幕墙（无天花板） ---------- */
+const glassMat = new THREE.MeshPhysicalMaterial({
+  color: GLASS.color, transparent: true, opacity: GLASS.opacity,
+  roughness: 0.05, metalness: 0, transmission: 0.6, side: THREE.DoubleSide
+});
+const frameMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.45, metalness: 0.6 });
+
+function bar(w, h, d, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frameMat);
+  m.position.set(x, y, z); m.castShadow = true; scene.add(m); return m;
+}
+function glassPanel(w, h, x, y, z, rz = 0) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat);
+  m.position.set(x, y, z); m.rotation.y = rz; scene.add(m); return m;
+}
+
+const doorW = 1.8;                     // 正面玻璃门开间
+// 前后墙 (z = ±D/2)，正面留门
+const frontSeg = (W - doorW) / 2;
+[-1, 1].forEach(s => {
+  glassPanel(frontSeg, H, s * (doorW/2 + frontSeg/2), H/2, D/2);
+  bar(frontSeg, 0.08, FRAME, s*(doorW/2 + frontSeg/2), H, D/2);       // 顶部横梁
+  bar(frontSeg, 0.08, FRAME, s*(doorW/2 + frontSeg/2), 0.08, D/2);    // 底部导轨
+  const vx = s === 1 ? doorW/2 + frontSeg : -(doorW/2 + frontSeg);
+  bar(FRAME, H, FRAME, vx, H/2, D/2);
+});
+// 门框 + 门扇（微开）
+bar(FRAME, H, FRAME, -doorW/2, H/2, D/2);
+bar(FRAME, H, FRAME,  doorW/2, H/2, D/2);
+bar(doorW, 0.08, FRAME, 0, H, D/2);
+const door = new THREE.Mesh(new THREE.PlaneGeometry(0.85, H - 0.1), glassMat);
+door.position.set(-0.42, H/2, D/2 + 0.25); door.rotation.y = -0.5; scene.add(door);
+const door2 = door.clone(); door2.position.x = 0.42; door2.rotation.y = 0.5; scene.add(door2);
+
+// 后墙 (z = -D/2)：整面玻璃，竖梃每 2m 一根
+glassPanel(W, H, 0, H/2, -D/2);
+bar(W, 0.08, FRAME, 0, H, -D/2); bar(W, 0.08, FRAME, 0, 0.08, -D/2);
+for (let x = -W/2; x <= W/2 + 0.01; x += 2) bar(FRAME, H, FRAME, x, H/2, -D/2);
+
+// 左右墙 (x = ±W/2)：整面玻璃，竖梃
+[-1, 1].forEach(s => {
+  glassPanel(D, H, s * W/2, H/2, 0, Math.PI/2);
+  bar(FRAME, 0.08, D, s * W/2, H, 0);
+  bar(FRAME, 0.08, D, s * W/2, 0.08, 0);
+  for (let z = -D/2; z <= D/2 + 0.01; z += 2) bar(FRAME, H, FRAME, s*W/2, H/2, z);
+});
+
+/* ---------- 家具：单人床 × 2 ---------- */
+const bedWhite = new THREE.MeshStandardMaterial({ color: 0xf3f4f2, roughness: 0.85 });
+const mattressMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+const blanketMat = new THREE.MeshStandardMaterial({ color: 0xe8ded0, roughness: 0.95 });
+const pillowMat = new THREE.MeshStandardMaterial({ color: 0xfbfbf9, roughness: 0.9 });
+const woodDark = new THREE.MeshStandardMaterial({ map: woodMaterial(0x8a6238), roughness: 0.6 });
+
+function singleBed(x, z, rot = 0) {
+  const g = new THREE.Group();
+  // 床架
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.28, 2.0), woodDark);
+  frame.position.y = 0.14; frame.castShadow = true; g.add(frame);
+  // 床垫
+  const mat = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.16, 1.9), mattressMat);
+  mat.position.y = 0.36; mat.castShadow = true; g.add(mat);
+  // 床尾毯
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.07, 1.1), blanketMat);
+  blanket.position.set(0, 0.46, 0.38); blanket.castShadow = true; g.add(blanket);
+  // 枕头 ×1（单人）
+  const pw = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.11, 0.32), pillowMat);
+  pw.position.set(-0.15, 0.5, -0.72); pw.castShadow = true; g.add(pw);
+  // 床头板
+  const head = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.7, 0.07), woodDark);
+  head.position.set(0, 0.5, -1.02); head.castShadow = true; g.add(head);
+  g.position.set(x, 0.12, z); g.rotation.y = rot;
+  scene.add(g);
+}
+singleBed(1.9, -1.2, 0);
+singleBed(1.9,  1.2, 0);
+// 床头小柜
+function sideTable(x, z) {
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.45, 20), woodDark);
+  t.position.set(x, 0.34, z); t.castShadow = true; scene.add(t);
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.18, 16),
+    new THREE.MeshStandardMaterial({ color: 0xffe9c4, emissive: 0xffc36b, emissiveIntensity: 0.7 }));
+  lamp.position.set(x, 0.66, z); scene.add(lamp);
+}
+sideTable(1.9, -0.0);
+
+/* ---------- 家具：按摩椅 × 2（米色） ---------- */
+const chairMat = new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 0.8 });
+const chairDark = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.5, metalness: 0.3 });
+
+function massageChair(x, z, rot = 0) {
+  const g = new THREE.Group();
+  // 底座
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.18, 1.0), chairDark);
+  base.position.y = 0.09; base.castShadow = true; g.add(base);
+  // 坐垫
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, 0.62), chairMat);
+  seat.position.set(0, 0.26, 0.12); seat.castShadow = true; g.add(seat);
+  // 靠背（后仰）
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.95, 0.16), chairMat);
+  back.position.set(0, 0.62, -0.3); back.rotation.x = -0.28; back.castShadow = true; g.add(back);
+  // 头枕
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.14), chairMat);
+  head.position.set(0, 1.12, -0.5); head.rotation.x = -0.28; head.castShadow = true; g.add(head);
+  // 扶手 ×2
+  [-1, 1].forEach(s => {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.3, 0.68), chairMat);
+    arm.position.set(s * 0.42, 0.42, 0.1); arm.castShadow = true; g.add(arm);
+  });
+  // 脚踏（伸出）
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 0.5), chairMat);
+  foot.position.set(0, 0.3, 0.62); foot.rotation.x = 0.22; foot.castShadow = true; g.add(foot);
+  g.position.set(x, 0.12, z); g.rotation.y = rot;
+  scene.add(g);
+}
+massageChair(-3.3, -1.9, 0);   // 左后角
+massageChair(-3.3, 0.6, 0);    // 蓝框位置（贴左墙）
+
+/* ---------- 咖啡吧台 ---------- */
+function coffeeBar() {
+  const g = new THREE.Group();
+  const BX = -0.6, BZ = -2.15;         // 吧台中心（后墙左段）
+  // 柜体（2.4m 靠后墙）
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.0, 0.65), woodDark);
+  body.position.set(BX, 0.62, BZ); body.castShadow = true; g.add(body);
+  // 台面
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.06, 0.75),
+    new THREE.MeshStandardMaterial({ color: 0x2e2b28, roughness: 0.35 }));
+  top.position.set(BX, 1.15, BZ + 0.02); top.castShadow = true; g.add(top);
+  // 咖啡机
+  const machine = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.38),
+    new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.3, metalness: 0.4 }));
+  machine.position.set(BX - 0.6, 1.36, BZ - 0.05); machine.castShadow = true; g.add(machine);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 10), chairDark);
+  spout.position.set(BX - 0.6, 1.12, BZ + 0.15); g.add(spout);
+  // 杯子
+  for (let i = 0; i < 3; i++) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.09, 12),
+      new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    cup.position.set(BX + 0.3 + i * 0.18, 1.23, BZ + 0.1); g.add(cup);
+  }
+  // 吧台吊灯 ×2
+  [BX - 1.1, BX + 1.1].forEach(x => {
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.6, 6), chairDark);
+    wire.position.set(x, 3.0, BZ); g.add(wire);   // 无天花板：吊线示意
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12),
+      new THREE.MeshStandardMaterial({ color: 0xffe2ad, emissive: 0xffb347, emissiveIntensity: 1.2 }));
+    bulb.position.set(x, 2.18, BZ); g.add(bulb);
+    const pl = new THREE.PointLight(0xffc36b, 0.5, 3);
+    pl.position.set(x, 2.1, BZ + 0.1); g.add(pl);
+  });
+  scene.add(g);
+}
+coffeeBar();
+// 吧凳 ×2
+function stool(x, z) {
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 20), chairMat);
+  seat.position.set(x, 0.72, z); seat.castShadow = true; scene.add(seat);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.7, 12), chairDark);
+  leg.position.set(x, 0.35, z); scene.add(leg);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.015, 8, 24), chairDark);
+  ring.rotation.x = Math.PI/2; ring.position.set(x, 0.25, z); scene.add(ring);
+}
+stool(-1.2, -1.35); stool(-0.2, -1.35);
+
+/* ---------- 绿植 ---------- */
+function plant(x, z, s = 1) {
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16*s, 0.12*s, 0.24*s, 16),
+    new THREE.MeshStandardMaterial({ color: 0xd9d4cc, roughness: 0.9 }));
+  pot.position.set(x, 0.12*s + 0.12, z); pot.castShadow = true; scene.add(pot);
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f8f4f, roughness: 0.8 });
+  for (let i = 0; i < 7; i++) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.13*s, 8, 8), leafMat);
+    const a = i / 7 * Math.PI * 2;
+    leaf.position.set(x + Math.cos(a)*0.1*s, 0.42*s + (i%3)*0.14*s, z + Math.sin(a)*0.1*s);
+    leaf.scale.set(1, 1.6, 1); leaf.castShadow = true; scene.add(leaf);
+  }
+}
+plant(-3.4, 2.0, 1.2); plant(3.4, 2.0); plant(-1.5, 2.1, 0.8);
+
+/* ---------- FlexiSpot 站立桌（品牌彩蛋，靠右墙） ---------- */
+function standingDesk(x, z, rot) {
+  const g = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.6),
+    new THREE.MeshStandardMaterial({ map: woodMaterial(0xa9835a), roughness: 0.6 }));
+  top.position.y = 0.9; top.castShadow = true; g.add(top);
+  [-1, 1].forEach(s => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.5), frameMat);
+    leg.position.set(s * 0.5, 0.45, 0); leg.castShadow = true; g.add(leg);
+  });
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.08, 0.02),
+    new THREE.MeshStandardMaterial({ color: 0xe8590c, roughness: 0.4 }));
+  panel.position.set(0.45, 0.86, 0.28); g.add(panel);
+  g.position.set(x, 0.12, z); g.rotation.y = rot;
+  scene.add(g);
+}
+standingDesk(3.5, 0.2, -Math.PI/2);
+
+/* ---------- 尺寸标注（Sprite） ---------- */
+const dimLabels = [];
+function labelSprite(text, pos, scale = 1) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  g.font = 'bold 64px "Segoe UI", "Microsoft YaHei", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#ffffff'; g.fillText(text, 256, 58);
+  g.fillStyle = '#e8590c'; g.fillRect(156, 100, 200, 6);
+  const t = new THREE.CanvasTexture(c);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
+  sp.scale.set(2.4*scale, 0.6*scale, 1); sp.position.copy(pos);
+  dimLabels.push(sp);
+  scene.add(sp);
+}
+labelSprite('8 m', new THREE.Vector3(0, 0.4, D/2 + 1.2), 1.2);
+labelSprite('5 m',  new THREE.Vector3(W/2 + 1.6, 0.4, 0), 1);
+labelSprite('40 ㎡', new THREE.Vector3(0, 3.9, 0), 1.4);
+
+/* ---------- 视角与动画 ---------- */
+let autoRotate = true;
+controls.autoRotate = autoRotate;
+controls.autoRotateSpeed = 0.8;
+
+const btnOrbit = document.getElementById('btn-orbit');
+const btnTop = document.getElementById('btn-top');
+const btnWalk = document.getElementById('btn-walk');
+const btnAnim = document.getElementById('btn-anim');
+const views = [btnOrbit, btnTop, btnWalk];
+
+function flyTo(pos, target, btn) {
+  const startP = camera.position.clone(), startT = controls.target.clone();
+  const t0 = performance.now();
+  controls.autoRotate = false;
+  (function step(now) {
+    const k = Math.min((now - t0) / 900, 1);
+    const e = 1 - Math.pow(1 - k, 3);
+    camera.position.lerpVectors(startP, pos, e);
+    controls.target.lerpVectors(startT, target, e);
+    if (k < 1) requestAnimationFrame(step);
+    else if (btn === btnOrbit) { controls.autoRotate = autoRotate; }
+  })(t0);
+  views.forEach(b => b.classList.toggle('active', b === btn));
+}
+btnOrbit.onclick = () => { autoRotate = true; flyTo(new THREE.Vector3(13, 9, 14), new THREE.Vector3(0,1,0), btnOrbit); };
+btnTop.onclick   = () => flyTo(new THREE.Vector3(0.01, 22, 0.01), new THREE.Vector3(0,0,0), btnTop);
+btnWalk.onclick  = () => flyTo(new THREE.Vector3(0, 1.6, 2.2), new THREE.Vector3(0, 1.3, -2.5), btnWalk);
+btnAnim.onclick  = () => {
+  autoRotate = !autoRotate;
+  controls.autoRotate = autoRotate;
+  btnAnim.textContent = autoRotate ? '暂停旋转' : '开启旋转';
+};
+// 导出透明背景 PNG：临时隐藏背景/雾/外围地面，抓帧后恢复
+document.getElementById('btn-png').onclick = () => {
+  const ob = scene.background, of = scene.fog, gv = ground.visible;
+  scene.background = null; scene.fog = null; ground.visible = false;
+  renderer.render(scene, camera);
+  const a = document.createElement('a');
+  a.href = renderer.domElement.toDataURL('image/png');
+  a.download = 'flexispot_popup_transparent.png';
+  a.click();
+  scene.background = ob; scene.fog = of; ground.visible = gv;
+  renderer.render(scene, camera);
+};
+
+// 无界面截图模式：#shot 隐藏 UI、固定机位、透明背景（供无头浏览器出图）
+if (location.hash.startsWith('#shot')) {
+  document.querySelector('.panel').style.display = 'none';
+  document.querySelector('.controls').style.display = 'none';
+  document.querySelector('.hint').style.display = 'none';
+  scene.background = null;
+  scene.fog = null;
+  ground.visible = false;
+  dimLabels.forEach(s => s.visible = false);   // 无界面出图：隐藏尺寸标注
+  const mbg = location.hash.match(/bg=([0-9a-fA-F]{6})/);
+  scene.background = mbg ? new THREE.Color(parseInt(mbg[1], 16)) : null;
+  controls.autoRotate = false;
+  camera.position.set(10, 7, 10.5);
+  controls.target.set(0, 0.8, 0);
+  controls.update();
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+(function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+})();
+</script>
+</body>
+</html>
